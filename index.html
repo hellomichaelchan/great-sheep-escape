@@ -1495,7 +1495,7 @@ function duckChase(s, dt) {
 /* ---------- running a round ---------- */
 let built = -1;
 function reset() {
-  if (built !== G.level) { buildLevel(G.level); built = G.level; warmFor(); } G.lv = LV; { const c = LV.tint && LV.tint.get(C.v1) || C.v1; G.rut = `rgb(${c & 255},${c >> 8 & 255},${c >> 16 & 255})`; } keep(); G.leg = 0; G.al = null; G.rush = false; G.rally = 0; G.fog = 0; G.fogk = 1; G.done = G.shut = 0; G.left = G.lv.time; G.live = false; G.hits = 0; G.turns = 0; G.st = 'play'; G.t = 0; G.say = null; G.shake = 0; G.res = null; G.sec = Math.ceil(G.left); G.flip = 0; G.was = false; G.card = 0; G.bellSwing = 0; G.aboard = 0;
+  if (built !== G.level) { buildLevel(G.level); built = G.level; warmFor(); } G.lv = LV; { const c = LV.tint && LV.tint.get(C.v1) || C.v1; G.rut = `rgb(${c & 255},${c >> 8 & 255},${c >> 16 & 255})`; } keep(); G.leg = 0; G.al = null; G.rush = false; G.rally = 0; G.fog = 0; G.fogk = 1; G.done = G.shut = 0; G.left = G.lv.time; G.live = G.quick = G.skip = false; G.hits = 0; G.turns = 0; G.st = 'play'; G.t = 0; G.say = null; G.shake = 0; G.res = null; G.sec = Math.ceil(G.left); G.flip = 0; G.was = false; G.card = 0; G.bellSwing = 0; G.aboard = 0;
   R = { ...G.lv.start, v: 0, st: 0, gas: 0, dist: 0, dir: 0, run: 0, corr: 0, mark: 0, cool: 0, jolt: 0, ramp: 0, bump: 0 }; gate = { p: 0, v: 0, open: false, jolt: 0, mode: 'shut' };
   parts = []; flock = FLOCK.map((v, i) => new Sheep(v, i)); dog = new Dog(); hens = LV.hens.map((_, i) => new Hen(i)); ducks = LV.ducks ? [0, 1, 2].map(i => new Duck(i)) : []; tk.clearRect(0, 0, W, H); for (const c of statics.crops) c.on = true; const rt = LV.rt; if (rt.ride) { const p = rt.ride.p; p.x0 ??= p.x; p.x = p.x0; p.dy = 0; } if (rt.sheet) { const p = rt.sheet.p; p.f0 ??= p.f; p.f = p.f0; } Sound.tune(false);
 }
@@ -1503,6 +1503,8 @@ function reset() {
 const busy = then => { const w = G.wipe; if (!w || w.done) return false; if (then) w.then = then; return true; };
 const start = () => { if (busy()) return; Sound.init(); Sound.start(); G.starting = 0; wipe(.45, () => { reset(); }); };
 function wipe(delay, fn) { const o = G.wipe; G.wipe = { t: o && o.done ? clamp(2.15 - o.t, 0, 1) : -delay, fn, done: false }; }
+const cardMin = () => G.quick ? .8 : 3.5, cardDone = pressed => G.t > 5.5 || G.skip || pressed && G.t > cardMin();
+const waiting = () => G.st === 'play' && !G.live || G.st === 'bonus' && B.ph === 'intro';
 function openGate() {
   const a = align();
   if (!a.ok) { gate.jolt = 1; Sound.nope(); Sound.creak(true, .25, .06); say('まだ！', a.near ? (a.gap > RULE.near ? 'CLOSER' : Math.abs(a.tilt) > RULE.tilt ? 'STRAIGHTEN UP' : Math.abs(R.v) > RULE.speed ? 'STOP FIRST' : 'LINE UP WITH THE GATE') : 'BACK UP TO THE GATE', ...LV.shout); for (const s of flock) if (gateDist(s.x, s.y) < 45 && s.act !== 'sleep') s.show('dots', .7); return; }
@@ -1547,7 +1549,7 @@ function update(dt) {
   // gate hinge
   if (gate.mode === 'in') gate.p = Math.min(1.63, gate.p + dt * 2.6); else if (gate.mode === 'close') { gate.p = Math.max(0, gate.p - dt * 2.4); if (gate.p <= 0) gate.mode = 'shut'; } else if (gate.mode.startsWith('burst')) { const out = gate.mode === 'burst', end = out ? -2.89 : 2.7; gate.p += gate.v * dt; if (out ? gate.p < end : gate.p > end) { gate.p = end; gate.v *= -.42; if (Math.abs(gate.v) > 2) { Sound.knock(); G.shake = Math.max(G.shake, 2); } } gate.v += (end - gate.p) * 60 * dt; gate.v *= 1 - dt * 3; }
   if (G.st === 'play') {
-    const c = { gas: keys.up, rev: keys.down, left: keys.left ? 1 : 0, right: keys.right ? 1 : 0 }; for (const k of ['up', 'down', 'left', 'right']) if (keys[k]) G.live = true; if (G.t > 2.6) G.live = true; if (G.live) G.card += dt;
+    const c = { gas: keys.up, rev: keys.down, left: keys.left ? 1 : 0, right: keys.right ? 1 : 0 }; if (!G.live && cardDone(c.gas || c.rev || c.left || c.right)) G.live = true; if (G.live) G.card += dt; else c.gas = c.rev = c.left = c.right = 0;
     rescue(dt, c); for (let i = 0; i < 3; i++) drive(dt / 3, c, true); Sound.drive(true, R.v, R.gas);
     if (G.live) { G.left -= dt; const s = Math.max(0, Math.ceil(G.left)); if (s !== G.sec) { G.sec = s; G.flip = .16; if (s <= 10 && s > 0) { Sound.bell(s <= 3); G.bellSwing = 1; } else if (s > 0) Sound.tone(900, .012, { v: .012 }); } }
     flock.forEach(s => s.live(dt)); jostle();
@@ -1586,7 +1588,7 @@ G.wreck = null; G.bonusBest = 0; try { const w = JSON.parse(localStorage.getItem
 function startBonus(home, from = null) {
   if (!crowd) crowd = [1, 2, 3, 4, 5, 6, 7].map((v, i) => ({ v: FLOCK[v], x: [92, 126, 160, 368, 402, 436, 468][i], z: 0, vz: 0, emo: null }));
   B = { home: !!home, from, ph: 'intro', left: BONUS.time, hp: { ...BONUS.hp }, x: 120, z: 0, v: 0, vz: 0, side: -1, st: 'ground', k: 0, stop: 0, hit: 0, jolt: 0, burst: null, bits: [], steam: 0, sec: BONUS.time, flip: 0, combo: 0, hop: 0, look: 0, dead: 0, run: 0 };
-  for (const c of crowd) { c.z = c.vz = 0; c.emo = null; } parts = []; for (const k in keys) keys[k] = false; G.st = 'bonus'; G.t = 0; G.shake = 0; G.say = null; Sound.tune(false); Sound.drive(false, 0, 0);
+  for (const c of crowd) { c.z = c.vz = 0; c.emo = null; } parts = []; for (const k in keys) keys[k] = false; G.st = 'bonus'; G.t = 0; G.quick = G.skip = false; G.shake = 0; G.say = null; Sound.tune(false); Sound.drive(false, 0, 0);
   // ink the poses and the likely dents while the card is up
   const jobs = []; for (const w of [0, 1]) for (const q of [{ pose: 'stand' }, { pose: 'leap', mouth: 1 }, { pose: 'hit' }, ...[0, 1, 2, 3].map(k => ({ pose: 'run', k }))]) jobs.push(() => ramFrame({ ...q, t: w })); for (const [a, b, c, d] of [[1, 0, 0, 0], [2, 0, 0, 0], [1, 1, 0, 0], [1, 0, 1, 0], [2, 1, 0, 0], [2, 0, 1, 0]]) jobs.push(() => wreckImg({ tail: a, bed: b, cab: c, nose: d })); warm = jobs.reverse();
 }
@@ -1632,7 +1634,7 @@ function bonusUp(dt) {
   for (const c of crowd) { if (c.z > 0 || c.vz > 0) { c.vz -= 300 * dt; c.z = Math.max(0, c.z + c.vz * dt); if (!c.z) c.vz = 0; } else if ((B.ph === 'end' || B.ph === 'result') && B.won !== undefined && Math.random() < dt * 3) c.vz = rnd(50, 90); if (c.emo) { c.emo.a += dt; if (c.emo.a > c.emo.t) c.emo = null; } }
   if (B.steam && Math.random() < dt * 9) parts.push({ k: 'dust', x: 312 + rnd(-6, 6), y: BONUS.ty, z: 44, vx: rnd(4, 18), vy: 0, vz: rnd(26, 44), g: 0, r: rnd(3, 6), c: 1, l: 1, m: 1 });
   const held = { fwd: keys.up || (B.side < 0 ? keys.right : keys.left), back: keys.down || (B.side < 0 ? keys.left : keys.right) }, to = -B.side;
-  if (B.ph === 'intro') { if (G.t > 5.2 || G.t > 3.2 && (held.fwd || held.back)) { B.ph = 'go'; Sound.start(); setTimeout(() => { if (G.st === 'bonus' && B.ph === 'go') Sound.tune(true, true); }, 500); } }
+  if (B.ph === 'intro') { if (cardDone(held.fwd || held.back)) { B.ph = 'go'; Sound.start(); setTimeout(() => { if (G.st === 'bonus' && B.ph === 'go') Sound.tune(true, true); }, 500); } }
   else if (B.ph === 'go') { B.left -= dt; const s = Math.max(0, Math.ceil(B.left)); if (s !== B.sec) { B.sec = s; B.flip = .16; if (s <= 5 && s > 0) Sound.bell(s <= 2); } if (B.left <= 0) { B.left = 0; if (B.st === 'ground') { B.ph = 'end'; B.t1 = G.t; B.won = false; Sound.tune(false); Sound.whistle(); } } }
   else if (B.ph === 'end') { if (G.t - B.t1 > (B.won ? 2.6 : 1.5)) { B.ph = 'result'; G.t = 0; tally(); Sound.clear(); } }
   else if (B.ph === 'result') { const n = Math.floor(clamp((G.t - .7) / 1.9, 0, 1) * 30); if (n !== B.tick) { B.tick = n; Sound.tick(); } if (G.t > 2.9 && !B.mk) { B.mk = 1; Sound.stamp(); G.shake = 2; } }
@@ -1743,7 +1745,7 @@ function hud() {
   text(g, LV.n + '面', l, t, { c: C.white, o: C.ink }); text(g, 'LEVEL ' + G.lv.n, l + 28, t + 6, { c: C.yel2, o: C.ink });
   if (G.st === 'play') {
     // opening card
-    const k = G.live ? clamp(1 - (G.card - .5) / .22, 0, 1) : clamp(G.t / .18, 0, 1); if (k > 0) { const h = Math.round(44 * k), y = LV.card - (h >> 1); band(y - 2, h + 4); g.fillStyle = HEX.r2; g.fillRect(view.x, y - 1, view.w, 1); g.fillRect(view.x, y + h, view.w, 1); if (k === 1) { text(g, G.lv.jp, cx, y + 2, { c: C.white, al: 'c' }); text(g, LV.en, cx, y + 21, { c: C.yel2, tr: 1, al: 'c' }); text(g, LV.tip, cx, y + 33, { c: C.o1, al: 'c' }); } }
+    const k = G.live ? clamp(1 - G.card / .22, 0, 1) : clamp(G.t / .18, 0, 1); if (k > 0) { const h = Math.round(44 * k), y = LV.card - (h >> 1); band(y - 2, h + 4); g.fillStyle = HEX.r2; g.fillRect(view.x, y - 1, view.w, 1); g.fillRect(view.x, y + h, view.w, 1); if (k === 1) { text(g, G.lv.jp, cx, y + 2, { c: C.white, al: 'c' }); text(g, LV.en, cx, y + 21, { c: C.yel2, tr: 1, al: 'c' }); text(g, LV.tip, cx, y + 33, { c: C.o1, al: 'c' }); } }
     // every control, for the first 8 seconds of the clock, then the row slides off as one piece
     const hint = [[['W'], 'FORWARD', 'up'], [['S'], 'REVERSE', 'down'], [['A', 'D'], 'STEER', 'left', 'right'], [['SPACE'], 'GATE', 'space']]; let W0 = 0; const ws = hint.map(h => h[0].reduce((a, c) => a + Math.max(15, c.length * 8 + 7) + 3, 0) + h[1].length * 8 + 14); W0 = ws.reduce((a, c) => a + c) - 14; let x = Math.round(cx - W0 / 2); const f = legendOut(G.card); if (!coarse && f < 1) hint.forEach((h, i) => { let X = x; for (const c of h[0]) X += keycap(g, c, X, b - 24 + f * 30, keys[h[2]] && c !== 'D' || h[3] && keys[h[3]] && c === 'D') + 1; text(g, h[1], X + 2, b - 19 + f * 30, { c: C.white, o: C.ink }); x += ws[i]; });
     if (G.al && G.al.ok) { const [kx, ky] = LV.key, y = ky - 26 + Math.round(Math.abs(Math.sin(G.clock * 5)) * 4); if (!coarse) keycap(g, 'SPACE', kx - 24, y, Math.floor(G.clock * 3) % 2); g.fillStyle = HEX.ink; for (let i = 0; i < 6; i++) g.fillRect(kx - 5 + i, y + 20 + i, 11 - i * 2, 1); g.fillStyle = HEX.yel2; for (let i = 0; i < 4; i++) g.fillRect(kx - 3 + i, y + 20 + i, 7 - i * 2, 1); }
@@ -1792,14 +1794,14 @@ const place = () => { view.x = Math.round((W - view.w) / 2); view.y = Math.round
 /* ---------- input ---------- */
 const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
 const settled = () => G.st === 'result' && G.t > 3.9 || G.st === 'bonus' && B.ph === 'result' && G.t > 3.3 || G.st === 'escape' && G.t > 7.6;
-const again = () => { if (G.st === 'title' || G.st === 'ending' || busy()) return; Sound.pop(); wipe(0, G.st === 'bonus' ? () => startBonus(B.home, B.from) : reset); };
+const again = () => { if (G.st === 'title' || G.st === 'ending' || busy()) return; Sound.pop(); const f = G.st === 'bonus' ? () => startBonus(B.home, B.from) : reset; wipe(0, () => { f(); G.quick = true; }); };
 // B, from anywhere. Afterwards you are back where you pressed it.
 const bonus = () => { if (busy(bonus)) return; Sound.init(); Sound.pop(); Sound.tune(false); const b = G.st === 'bonus', h = b ? B.home : G.st === 'title' || G.st === 'ending', from = b ? B.from : h ? null : G.level; wipe(0, () => startBonus(h, from)); };
 const goto = n => { if (busy(() => goto(n))) return; Sound.init(); Sound.pop(); Sound.tune(false); G.level = n; if (G.st === 'title') start(); else wipe(0, reset); };
 const next = () => { if (busy()) return; Sound.pop(); if (G.st === 'bonus') wipe(0, afterBonus); else if (G.level === 2) wipe(0, () => startBonus()); else if (G.level < LEVELS.length - 1) { G.level++; wipe(0, reset); } else wipe(0, () => { Sound.drive(false, 0, 0); G.st = 'ending'; G.t = 0; Sound.clear(); }); };
 const home = () => { if (busy(home) || G.st === 'title') return; wipe(0, () => { Sound.tune(false); Sound.drive(false, 0, 0); if (G.st === 'ending') { G.level = 0; keep(); } G.st = 'title'; G.t = 2; G.starting = null; }); };
 const choose = d => { if (G.starting != null || busy()) return; G.level = (G.level + d + LEVELS.length) % LEVELS.length; G.nudge = d; G.nudgeT = G.t; Sound.pop(); };
-function act() { if (G.st === 'title') start(); else if (G.st === 'play') openGate(); else if (G.st === 'bonus') { if (B.ph === 'result') { if (settled()) next(); } else leap(); } else if (G.st === 'result') { if (settled()) next(); } else if (G.st === 'ending') { if (G.t > 3.5) home(); } else if (settled()) again(); }
+function act() { if (waiting()) { if (!G.wipe && G.t > cardMin()) G.skip = true; } else if (G.st === 'title') start(); else if (G.st === 'play') openGate(); else if (G.st === 'bonus') { if (B.ph === 'result') { if (settled()) next(); } else leap(); } else if (G.st === 'result') { if (settled()) next(); } else if (G.st === 'ending') { if (G.t > 3.5) home(); } else if (settled()) again(); }
 // Escape leaves a yard. Unclaimed, the page around the game takes it as leaving the game, and the keyboard goes with it.
 // Tab is the way out for anyone on the keyboard, and stays free.
 addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const m = MAP[e.code]; if (m || e.code === 'Space' || e.code === 'Escape') e.preventDefault(); if (e.repeat) return; Sound.init(); if (e.code === 'KeyM') { Sound.toggle(); return; } if (/^(Digit|Numpad)[1-5]$/.test(e.code)) { goto(+e.code.slice(-1) - 1); return; } if (e.code === 'KeyB') { bonus(); return; } if (e.code === 'Escape') { home(); return; } if (G.st === 'title') { if (m === 'left' || m === 'right') { choose(m === 'left' ? -1 : 1); return; } if (!/^(Shift|Tab|Escape|Caps)/.test(e.key)) start(); return; } if (m) keys[m] = true; else if (e.code === 'KeyR') again(); else if (e.code === 'Space' || e.code === 'Enter') { if (e.code === 'Space' || G.st !== 'play') act(); } });
